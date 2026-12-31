@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Johnny ASCII Gift — Для Славы</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <title>Johnny Code Gift — Для Славы</title>
   <style>
     :root {
       --bg: #050407;
@@ -40,15 +39,12 @@
       background: radial-gradient(circle at 50% 35%, #1d0711 0%, var(--bg) 72%);
     }
 
-    pre#codeArt {
+    canvas#art {
       position: relative;
       z-index: 2;
-      white-space: pre;
-      line-height: 1.02;
-      letter-spacing: 0.04em;
-      font-weight: 600;
-      user-select: none;
-      text-shadow: 0 0 8px rgba(255, 30, 66, 0.35);
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
     canvas#fx {
@@ -150,7 +146,7 @@
 </head>
 <body>
   <div class="screen">
-    <pre id="codeArt"></pre>
+    <canvas id="art"></canvas>
   </div>
   <canvas id="fx"></canvas>
   <div class="scan"></div>
@@ -174,107 +170,130 @@
   </div>
 
   <script>
-    try {
-      const tg = window.Telegram && window.Telegram.WebApp;
-      if (tg) {
-        tg.ready();
-        tg.expand();
-      }
-    } catch (_) {}
-
-    const pre = document.getElementById("codeArt");
-    const canvas = document.getElementById("fx");
-    const ctx = canvas.getContext("2d");
+    const artCanvas = document.getElementById("art");
+    const artCtx = artCanvas.getContext("2d");
+    const fxCanvas = document.getElementById("fx");
+    const fxCtx = fxCanvas.getContext("2d");
     const replayBtn = document.getElementById("replayBtn");
     const card = document.getElementById("card");
     const statusEl = document.getElementById("status");
     const clockEl = document.getElementById("clock");
 
-    const COLS = 74;
-    const ROWS = 46;
-    const CODE_SNIPPETS = [
-      "const relic = 0x77;",
-      "if(wake){burn();}",
-      "fn samurai(){}",
-      "0101#RELIC<>",
-      "mov eax,0xff",
-      "async/nightcity",
-      "let silver=1;",
-      "return::2077;"
+    const IMAGE_SRC = "./johnny.jpg";
+    const COLS = 116;
+    const ROWS = 78;
+    const RAMP = " .:-=+*#%@";
+    const CODE_TOKENS = [
+      "const", "relic", "0x77", "wake()", "burn;", "fn", "samurai",
+      "<>", "{}", "[]", "mov", "eax", "0xff", "async", "silver", "return"
     ];
 
     let W = 0, H = 0, dpr = 1;
+    let grid = [];
+    let fallbackGrid = null;
     let sparks = [];
     let t0 = performance.now();
     let rafId = null;
+
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    function smooth(t) { return t * t * (3 - 2 * t); }
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = Math.max(320, window.innerWidth);
       H = Math.max(320, window.innerHeight);
-      canvas.width = Math.floor(W * dpr);
-      canvas.height = Math.floor(H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const fontSize = Math.max(6.5, Math.min(W / (COLS * 0.64), H / (ROWS * 1.08)));
-      pre.style.fontSize = fontSize + "px";
+      for (const c of [artCanvas, fxCanvas]) {
+        c.width = Math.floor(W * dpr);
+        c.height = Math.floor(H * dpr);
+        c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
     }
 
-    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
-    function smooth(t) { return t * t * (3 - 2 * t); }
+    function buildFallbackGrid() {
+      const data = [];
+      for (let r = 0; r < ROWS; r++) {
+        const row = [];
+        for (let c = 0; c < COLS; c++) {
+          const nx = (c / (COLS - 1)) * 2 - 1;
+          const ny = (r / (ROWS - 1)) * 2 - 1.02;
+          const face = (nx * nx) / 0.22 + ((ny + 0.05) * (ny + 0.05)) / 0.34;
+          const hair = ny < 0.35 && Math.abs(nx) < 0.72 + Math.sin(nx * 14) * 0.08;
+          const glasses = Math.abs(ny + 0.12) < 0.12 && Math.abs(Math.abs(nx) - 0.24) < 0.22;
+          let lum = 0;
+          if (glasses) lum = 0.92;
+          else if (face < 1) lum = 0.58;
+          else if (hair) lum = 0.35;
+          row.push({ lum, r: 255, g: 30, b: 66 });
+        }
+        data.push(row);
+      }
+      return data;
+    }
 
-    function sampleJohnny(nx, ny, shadesDrop, t) {
-      const hairWave = Math.sin(nx * 14 + t * 2) * 0.08 + Math.cos(nx * 27) * 0.05;
-      const inHair =
-        (ny > -0.95 + hairWave && ny < 0.35 && Math.abs(nx) < 0.72 - Math.max(0, ny + 0.2) * 0.25) ||
-        (ny > -0.45 && ny < 0.55 && Math.abs(nx) > 0.46 && Math.abs(nx) < 0.76);
+    function sampleImageToGrid(img) {
+      const off = document.createElement("canvas");
+      off.width = COLS;
+      off.height = ROWS;
+      const octx = off.getContext("2d");
 
-      const faceDist = (nx * nx) / (0.48 * 0.48) + ((ny + 0.04) * (ny + 0.04)) / (0.58 * 0.58);
-      const inFace = faceDist < 1.0 && ny < 0.56;
+      // Вписываем портрет с сохранением пропорций
+      const scale = Math.min(COLS / img.width, ROWS / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const dx = (COLS - dw) * 0.5;
+      const dy = (ROWS - dh) * 0.5;
 
-      const inJacket = ny > 0.48 && ny < 1.05 && Math.abs(nx) < 0.96 - (ny - 0.48) * 0.35;
+      octx.fillStyle = "#000";
+      octx.fillRect(0, 0, COLS, ROWS);
+      octx.drawImage(img, dx, dy, dw, dh);
 
-      const gx = nx - shadesDrop * 0.38;
-      const gy = ny + 0.14 - shadesDrop * 0.34;
-      const leftLens = Math.abs(gx + 0.22) < 0.17 && Math.abs(gy) < 0.11;
-      const rightLens = Math.abs(gx - 0.22) < 0.17 && Math.abs(gy) < 0.11;
-      const bridge = Math.abs(gx) < 0.07 && Math.abs(gy + 0.02) < 0.03;
-      const inGlasses = leftLens || rightLens || bridge;
+      const pixels = octx.getImageData(0, 0, COLS, ROWS).data;
+      const nextGrid = [];
+      for (let r = 0; r < ROWS; r++) {
+        const row = [];
+        for (let c = 0; c < COLS; c++) {
+          const i = (r * COLS + c) * 4;
+          const pr = pixels[i];
+          const pg = pixels[i + 1];
+          const pb = pixels[i + 2];
+          const lum = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
+          row.push({ lum, r: pr, g: pg, b: pb });
+        }
+        nextGrid.push(row);
+      }
+      grid = nextGrid;
+    }
 
-      const eyeL = Math.abs(nx + 0.21) < 0.09 && Math.abs(ny + 0.14) < 0.04;
-      const eyeR = Math.abs(nx - 0.21) < 0.09 && Math.abs(ny + 0.14) < 0.04;
-      const inEyes = (eyeL || eyeR) && shadesDrop > 0.35;
+    function loadPortrait() {
+      fallbackGrid = buildFallbackGrid();
+      grid = fallbackGrid;
 
-      const inNose = Math.abs(nx - 0.02) < 0.05 && ny > -0.04 && ny < 0.22;
-      const smileCurve = 0.35 + nx * nx * 0.35 - nx * 0.09;
-      const inMouth = Math.abs(ny - smileCurve) < 0.04 && Math.abs(nx) < 0.26;
-
-      const handY = 0.72 - shadesDrop * 0.62;
-      const handX = 0.56 - shadesDrop * 0.22;
-      const inHand = Math.hypot((nx - handX) * 1.3, ny - handY) < 0.22;
-
-      if (inGlasses) return { type: "glasses", v: 1.0 };
-      if (inEyes) return { type: "eyes", v: 1.0 };
-      if (inHand) return { type: "hand", v: 0.9 };
-      if (inMouth) return { type: "smile", v: 0.95 };
-      if (inNose) return { type: "face", v: 0.75 };
-      if (inFace) return { type: "face", v: 0.6 };
-      if (inHair) return { type: "hair", v: 0.65 };
-      if (inJacket) return { type: "jacket", v: 0.55 };
-      return null;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          sampleImageToGrid(img);
+        } catch (_) {
+          grid = fallbackGrid;
+        }
+      };
+      img.onerror = () => {
+        grid = fallbackGrid;
+      };
+      img.src = IMAGE_SRC + "?v=" + Date.now();
     }
 
     function burst(x, y, n = 44) {
       const palette = ["#ff1e42", "#00f0ff", "#ffd166", "#ff6b7a"];
       for (let i = 0; i < n; i++) {
         const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.25;
-        const sp = 1.4 + Math.random() * 4.2;
+        const sp = 1.4 + Math.random() * 4.4;
         sparks.push({
           x, y,
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp - 0.7,
           life: 1,
-          decay: 0.013 + Math.random() * 0.016,
+          decay: 0.012 + Math.random() * 0.016,
           color: palette[i % palette.length],
           s: 2 + Math.random() * 2.2
         });
@@ -285,58 +304,58 @@
       const t = (now - t0) / 1000;
       clockEl.textContent = t.toFixed(1) + "s";
 
-      const revealRows = Math.floor(clamp01(t / 1.8) * ROWS);
-      const shadesDrop = smooth(clamp01((t - 2.3) / 1.8));
-      const dissolve = smooth(clamp01((t - 5.1) / 1.8));
+      const revealRows = Math.floor(smooth(clamp01(t / 2.6)) * ROWS);
+      const dissolve = smooth(clamp01((t - 5.4) / 1.9));
 
-      const glitchRow = Math.random() < 0.1 + dissolve * 0.22
+      artCtx.fillStyle = "#050407";
+      artCtx.fillRect(0, 0, W, H);
+
+      const cellW = W / COLS;
+      const cellH = H / ROWS;
+      const fontSize = Math.max(5.5, Math.min(cellW * 1.15, cellH * 1.05));
+      artCtx.font = `600 ${fontSize.toFixed(1)}px ui-monospace, monospace`;
+      artCtx.textBaseline = "top";
+
+      const glitchRow = Math.random() < 0.14 + dissolve * 0.25
         ? Math.floor(Math.random() * ROWS)
         : -1;
-      const glitchShift = glitchRow >= 0 ? Math.floor((Math.random() - 0.5) * 8) : 0;
+      const glitchShift = glitchRow >= 0 ? (Math.random() - 0.5) * 28 : 0;
 
-      const lines = [];
-      for (let r = 0; r < ROWS; r++) {
-        if (r > revealRows) {
-          lines.push(" ".repeat(COLS));
-          continue;
-        }
-        const snippet = CODE_SNIPPETS[(r + Math.floor(t * 2)) % CODE_SNIPPETS.length];
-        let rowStr = "";
+      for (let r = 0; r < revealRows; r++) {
+        const row = grid[r];
+        if (!row) continue;
+        const token = CODE_TOKENS[(r + Math.floor(t * 1.5)) % CODE_TOKENS.length];
+        const y = r * cellH;
+        const shiftX = r === glitchRow ? glitchShift : 0;
+
         for (let c = 0; c < COLS; c++) {
-          const sc = (c + (r === glitchRow ? glitchShift : 0) + COLS) % COLS;
-          const nx = (sc / (COLS - 1)) * 2 - 1;
-          const ny = (r / (ROWS - 1)) * 2 - 1.05;
+          const cell = row[c];
+          if (cell.lum < 0.08) continue;
+          if (dissolve > 0.1 && Math.random() < dissolve * 0.72) continue;
 
-          const cell = sampleJohnny(nx, ny, shadesDrop, t);
-          if (!cell) {
-            rowStr += Math.random() < 0.012 ? "." : " ";
-            continue;
-          }
-          if (dissolve > 0.15 && Math.random() < dissolve * 0.72) {
-            rowStr += " ";
-            continue;
-          }
-          rowStr += snippet[(sc + r) % snippet.length];
+          const idx = Math.min(RAMP.length - 1, Math.floor(cell.lum * RAMP.length));
+          const ch = cell.lum > 0.52
+            ? token[(c + r) % token.length]
+            : RAMP[idx];
+
+          // Подмешиваем исходный неон (красный/бирюза) + золотой акцент к финалу
+          const goldMix = smooth(clamp01((t - 4.6) / 2.2));
+          const cr = Math.round(cell.r * (1 - goldMix * 0.25) + 255 * goldMix * 0.25);
+          const cg = Math.round(cell.g * (1 - goldMix * 0.35) + 209 * goldMix * 0.35);
+          const cb = Math.round(cell.b * (1 - goldMix * 0.45) + 102 * goldMix * 0.25);
+
+          artCtx.fillStyle = `rgba(${cr},${cg},${cb},${Math.min(1, 0.25 + cell.lum * 0.85)})`;
+          artCtx.fillText(ch, c * cellW + shiftX, y);
         }
-        lines.push(rowStr);
       }
 
-      if (t < 2.2) {
-        pre.style.color = "#ff1e42";
-        statusEl.textContent = "PARSING_CODE";
-      } else if (t < 4.9) {
-        pre.style.color = "#00f0ff";
-        statusEl.textContent = "SHADES_OFF";
-      } else {
-        pre.style.color = "#ffd166";
-        statusEl.textContent = "2K27_BURST";
-      }
+      if (t < 2.6) statusEl.textContent = "COMPILING_PORTRAIT";
+      else if (t < 5.3) statusEl.textContent = "CODE_LOCKED";
+      else statusEl.textContent = "2K27_BURST";
 
-      pre.textContent = lines.join("\n");
-
-      ctx.clearRect(0, 0, W, H);
-      if (t > 4.5 && t < 14 && Math.random() < 0.07) {
-        burst(W * (0.18 + Math.random() * 0.64), H * (0.18 + Math.random() * 0.35), 40);
+      fxCtx.clearRect(0, 0, W, H);
+      if (t > 4.8 && t < 14.5 && Math.random() < 0.075) {
+        burst(W * (0.18 + Math.random() * 0.64), H * (0.16 + Math.random() * 0.35), 42);
       }
 
       for (let i = sparks.length - 1; i >= 0; i--) {
@@ -349,13 +368,13 @@
           sparks.splice(i, 1);
           continue;
         }
-        ctx.globalAlpha = p.life;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(p.x, p.y, p.s, p.s);
+        fxCtx.globalAlpha = p.life;
+        fxCtx.fillStyle = p.color;
+        fxCtx.fillRect(p.x, p.y, p.s, p.s);
       }
-      ctx.globalAlpha = 1;
+      fxCtx.globalAlpha = 1;
 
-      if (t >= 6.2) card.classList.add("show");
+      if (t >= 6.4) card.classList.add("show");
       rafId = requestAnimationFrame(frame);
     }
 
@@ -369,8 +388,9 @@
 
     window.addEventListener("resize", resize);
     resize();
+    loadPortrait();
     replayBtn.addEventListener("click", restart);
-    document.addEventListener("pointerdown", (e) => burst(e.clientX, e.clientY, 26));
+    document.addEventListener("pointerdown", (e) => burst(e.clientX, e.clientY, 28));
 
     restart();
   </script>
