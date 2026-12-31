@@ -3,16 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Johnny Code Gift — Для Славы</title>
+  <title>Johnny ASCII Gift — Для Славы</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #050408;
-      --crimson: #ff1e42;
-      --ember: #ff5e3a;
+      --bg: #050407;
+      --red: #ff1e42;
       --cyan: #00f0ff;
       --gold: #ffd166;
-      --ink: #f5f5f7;
+      --fg: #f3f4f8;
     }
 
     * {
@@ -26,48 +25,68 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 35%, #1c0711 0%, var(--bg) 72%);
-      color: var(--ink);
+      background: var(--bg);
+      color: var(--fg);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
     }
 
-    canvas {
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1d0711 0%, var(--bg) 72%);
+    }
+
+    pre#codeArt {
+      position: relative;
+      z-index: 2;
+      white-space: pre;
+      line-height: 1.02;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+      user-select: none;
+      text-shadow: 0 0 8px rgba(255, 30, 66, 0.35);
+    }
+
+    canvas#fx {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
-      display: block;
+      z-index: 3;
+      pointer-events: none;
     }
 
-    .vignette {
+    .scan {
       position: fixed;
       inset: 0;
+      z-index: 4;
       pointer-events: none;
-      z-index: 2;
-      background:
-        radial-gradient(circle at center, transparent 48%, rgba(0, 0, 0, 0.78) 100%),
-        repeating-linear-gradient(
-          to bottom,
-          rgba(255, 255, 255, 0.025) 0px,
-          rgba(255, 255, 255, 0.025) 1px,
-          transparent 2px,
-          transparent 4px
-        );
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.03) 0px,
+        rgba(255, 255, 255, 0.03) 1px,
+        transparent 2px,
+        transparent 4px
+      );
     }
 
     .hud {
       position: fixed;
       inset: 0;
-      z-index: 3;
+      z-index: 5;
       pointer-events: none;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 20px 18px 26px;
+      padding: 16px;
       font-size: 11px;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: rgba(245, 245, 247, 0.58);
+      color: rgba(243, 244, 248, 0.6);
     }
 
     .hud-row {
@@ -75,20 +94,16 @@
       justify-content: space-between;
     }
 
-    .hud-live {
-      color: var(--crimson);
-    }
-
     .overlay {
       position: fixed;
       inset: 0;
-      z-index: 6;
+      z-index: 7;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 22px;
-      background: rgba(5, 4, 8, 0.92);
-      transition: opacity 0.45s ease;
+      padding: 20px;
+      background: rgba(5, 4, 7, 0.92);
+      transition: opacity 0.4s ease;
     }
 
     .overlay.hidden {
@@ -99,125 +114,123 @@
     .panel {
       width: 100%;
       max-width: 390px;
-      padding: 24px 20px;
-      border: 1px solid rgba(255, 30, 66, 0.45);
-      background: rgba(11, 8, 16, 0.92);
-      box-shadow: 0 0 40px rgba(255, 30, 66, 0.18);
+      padding: 22px 18px;
+      border: 1px solid rgba(255, 30, 66, 0.5);
+      background: rgba(11, 8, 16, 0.94);
       text-align: center;
+      box-shadow: 0 0 36px rgba(255, 30, 66, 0.2);
     }
 
-    .kicker {
+    .tag {
       font-size: 11px;
-      letter-spacing: 0.2em;
+      letter-spacing: 0.18em;
       color: var(--cyan);
       margin-bottom: 10px;
     }
 
     h1 {
-      font-size: 24px;
-      line-height: 1.2;
-      margin-bottom: 12px;
-      text-shadow: -2px 0 var(--cyan), 2px 0 var(--crimson);
+      font-size: 23px;
+      margin-bottom: 10px;
+      text-shadow: -2px 0 var(--cyan), 2px 0 var(--red);
     }
 
-    .lead {
+    .sub {
       font-size: 13px;
       line-height: 1.55;
-      color: rgba(245, 245, 247, 0.85);
-      margin-bottom: 20px;
+      color: rgba(243, 244, 248, 0.86);
+      margin-bottom: 18px;
     }
 
     .btn {
-      padding: 13px 18px;
-      border: 1px solid var(--crimson);
-      background: linear-gradient(90deg, rgba(255, 30, 66, 0.28), rgba(0, 240, 255, 0.12));
+      padding: 12px 18px;
+      border: 1px solid var(--red);
+      background: linear-gradient(90deg, rgba(255, 30, 66, 0.28), rgba(0, 240, 255, 0.14));
       color: #fff;
       font-family: inherit;
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       cursor: pointer;
     }
 
-    .btn-full {
-      width: 100%;
-    }
+    .btn-full { width: 100%; }
 
-    .final {
+    .card {
       position: fixed;
       left: 50%;
-      bottom: 28px;
-      z-index: 5;
+      bottom: 24px;
+      z-index: 6;
       width: calc(100% - 32px);
       max-width: 410px;
       transform: translateX(-50%) translateY(24px);
-      padding: 18px;
-      border: 1px solid rgba(255, 209, 102, 0.6);
-      background: rgba(9, 7, 14, 0.88);
-      box-shadow: 0 0 32px rgba(255, 30, 66, 0.24);
+      padding: 16px;
+      border: 1px solid rgba(255, 209, 102, 0.65);
+      background: rgba(9, 7, 14, 0.9);
       text-align: center;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.65s ease, transform 0.65s ease;
+      transition: opacity 0.6s ease, transform 0.6s ease;
     }
 
-    .final.show {
+    .card.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
       pointer-events: auto;
     }
 
-    .final-title {
-      font-size: 19px;
+    .card-title {
+      font-size: 18px;
       color: var(--gold);
-      margin-bottom: 8px;
-    }
-
-    .final-sub {
-      font-size: 13px;
-      line-height: 1.5;
       margin-bottom: 6px;
     }
 
-    .final-sign {
+    .card-text {
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .card-sign {
       font-size: 12px;
       color: var(--cyan);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
   </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
-  <div class="vignette"></div>
+  <div class="screen">
+    <pre id="codeArt"></pre>
+  </div>
+  <canvas id="fx"></canvas>
+  <div class="scan"></div>
 
   <div class="hud">
     <div class="hud-row">
-      <span>SILVERHAND.EXE</span>
-      <span class="hud-live" id="stageText">STANDBY</span>
+      <span>2D_CODE_PORTRAIT</span>
+      <span id="status" style="color: var(--red);">IDLE</span>
     </div>
     <div class="hud-row">
-      <span>FOR: SLAVA</span>
-      <span id="timerText">00.0s</span>
+      <span>TARGET: SLAVA</span>
+      <span id="clock">0.0s</span>
     </div>
   </div>
 
   <div class="overlay" id="overlay">
     <div class="panel">
-      <div class="kicker">CODE CONSTRUCT // 2K27</div>
+      <div class="tag">SILVERHAND // ASCII 2K27</div>
       <h1>Это тебе подарок</h1>
-      <p class="lead">
-        Слава, смотри как собирается.<br />
+      <p class="sub">
+        Слава, смотри как из кода собирается.<br />
         ну я вот не зря учился походу...
       </p>
-      <button class="btn btn-full" id="startBtn">Собрать из кода</button>
+      <button class="btn btn-full" id="startBtn">Запустить код</button>
     </div>
   </div>
 
-  <div class="final" id="finalCard">
-    <div class="final-title">Поздравляю с Новым годом ещё раз!</div>
-    <div class="final-sub">ну я вот не зря учился походу...</div>
-    <div class="final-sign">— от Никиты</div>
+  <div class="card" id="card">
+    <div class="card-title">Поздравляю с Новым годом ещё раз!</div>
+    <div class="card-text">ну я вот не зря учился походу...</div>
+    <div class="card-sign">— от Никиты</div>
     <button class="btn" id="replayBtn">Повторить</button>
   </div>
 
@@ -228,16 +241,34 @@
       tg.expand();
     }
 
-    const canvas = document.getElementById("c");
+    const pre = document.getElementById("codeArt");
+    const canvas = document.getElementById("fx");
     const ctx = canvas.getContext("2d");
     const overlay = document.getElementById("overlay");
     const startBtn = document.getElementById("startBtn");
     const replayBtn = document.getElementById("replayBtn");
-    const finalCard = document.getElementById("finalCard");
-    const stageText = document.getElementById("stageText");
-    const timerText = document.getElementById("timerText");
+    const card = document.getElementById("card");
+    const statusEl = document.getElementById("status");
+    const clockEl = document.getElementById("clock");
+
+    const COLS = 74;
+    const ROWS = 46;
+    const CODE_SNIPPETS = [
+      "const relic = 0x77;",
+      "if(wake){burn();}",
+      "fn samurai(){}",
+      "0101#RELIC<>",
+      "mov eax,0xff",
+      "async/nightcity",
+      "let silver=1;",
+      "return::2077;"
+    ];
 
     let W = 0, H = 0, dpr = 1;
+    let sparks = [];
+    let running = false;
+    let t0 = 0;
+
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = window.innerWidth;
@@ -245,253 +276,165 @@
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      buildPortraitParticles();
-    }
 
-    const codeChars = "01アイウエオ<>/{}[]#*+~";
-    let particles = [];
-    let fireworks = [];
-    let rain = [];
-    let running = false;
-    let startTs = 0;
+      const fontSize = Math.max(6.5, Math.min(W / (COLS * 0.64), H / (ROWS * 1.08)));
+      pre.style.fontSize = fontSize + "px";
+    }
 
     function clamp01(v) { return Math.max(0, Math.min(1, v)); }
-    function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function smooth(t) { return t * t * (3 - 2 * t); }
 
-    // Генерируем точки-частицы по контурам и штриховке портрета Джонни
-    function buildPortraitParticles() {
-      particles = [];
-      const addSegment = (x0, y0, x1, y1, count, kind, color) => {
-        for (let i = 0; i < count; i++) {
-          const u = count === 1 ? 0 : i / (count - 1);
-          const bx = x0 + (x1 - x0) * u + (Math.random() - 0.5) * 3.2;
-          const by = y0 + (y1 - y0) * u + (Math.random() - 0.5) * 3.2;
-          particles.push({
-            bx, by,
-            x: Math.random() * 600 - 300,
-            y: Math.random() * 700 - 350,
-            vx: 0, vy: 0,
-            kind, // 'face', 'hair', 'collar', 'glasses', 'hand', 'smile', 'eyes'
-            color,
-            char: codeChars[Math.floor(Math.random() * codeChars.length)],
-            size: 9 + Math.random() * 4,
-            phase: Math.random() * Math.PI * 2
-          });
-        }
-      };
+    // Оценка плотности/зоны лица Джонни в нормализованных координатах [-1..1]
+    function sampleJohnny(nx, ny, shadesDrop, t) {
+      // Волосы (растрёпанные пряди сверху и по бокам)
+      const hairWave = Math.sin(nx * 14 + t * 2) * 0.08 + Math.cos(nx * 27) * 0.05;
+      const inHair =
+        (ny > -0.95 + hairWave && ny < 0.35 && Math.abs(nx) < 0.72 - Math.max(0, ny + 0.2) * 0.25) ||
+        (ny > -0.45 && ny < 0.55 && Math.abs(nx) > 0.46 && Math.abs(nx) < 0.76);
 
-      // Волосы (многослойные пряди и силуэт)
-      for (let i = -7; i <= 7; i++) {
-        const topX = i * 16;
-        const topY = -148 + Math.abs(i) * 8 + Math.sin(i * 1.4) * 10;
-        addSegment(topX * 1.15, -35, topX, topY, 18, "hair", i % 3 === 0 ? "#00f0ff" : "#ff1e42");
-      }
-      addSegment(-95, -55, -112, 55, 28, "hair", "#ff1e42");
-      addSegment(95, -55, 114, 62, 28, "hair", "#ff1e42");
-
-      // Контур лица, скулы, челюсть
-      addSegment(-76, -62, -72, 24, 24, "face", "#ff5e3a");
-      addSegment(-72, 24, -44, 78, 22, "face", "#ff5e3a");
-      addSegment(-44, 78, 0, 98, 22, "face", "#ffd166");
-      addSegment(0, 98, 46, 78, 22, "face", "#ff5e3a");
-      addSegment(46, 78, 72, 24, 22, "face", "#ff5e3a");
-      addSegment(72, 24, 76, -62, 24, "face", "#ff5e3a");
-
-      // Светотень по щекам и носу (как гравюра из кода)
-      addSegment(-2, -46, 4, 28, 20, "face", "#ffd166");
-      addSegment(-18, 28, 12, 32, 12, "face", "#ff1e42");
-      addSegment(-48, -10, -28, 52, 18, "face", "rgba(255,30,66,0.75)");
-      addSegment(30, -10, 50, 52, 18, "face", "rgba(255,30,66,0.75)");
-
-      // Ухмылка
-      addSegment(-28, 56, 2, 66, 16, "smile", "#ffd166");
-      addSegment(2, 66, 36, 50, 16, "smile", "#ffd166");
-
-      // Глаза (проявляются при снятии очков)
-      addSegment(-44, -24, -16, -24, 14, "eyes", "#00f0ff");
-      addSegment(16, -24, 44, -24, 14, "eyes", "#00f0ff");
-
-      // Очки (сдвигаются вниз и в сторону)
-      addSegment(-62, -37, -10, -37, 14, "glasses", "#00f0ff");
-      addSegment(-62, -13, -10, -13, 14, "glasses", "#00f0ff");
-      addSegment(-62, -37, -62, -13, 10, "glasses", "#ff1e42");
-      addSegment(-10, -37, -10, -13, 10, "glasses", "#ff1e42");
-
-      addSegment(10, -37, 62, -37, 14, "glasses", "#00f0ff");
-      addSegment(10, -13, 62, -13, 14, "glasses", "#00f0ff");
-      addSegment(10, -37, 10, -13, 10, "glasses", "#ff1e42");
-      addSegment(62, -37, 62, -13, 10, "glasses", "#ff1e42");
-      addSegment(-10, -28, 10, -28, 8, "glasses", "#ffd166");
+      // Лицо (овал + скулы + подбородок)
+      const faceDist = (nx * nx) / (0.48 * 0.48) + ((ny + 0.04) * (ny + 0.04)) / (0.58 * 0.58);
+      const inFace = faceDist < 1.0 && ny < 0.56;
 
       // Воротник и плечи куртки
-      addSegment(-62, 92, -158, 146, 30, "collar", "#ff1e42");
-      addSegment(62, 92, 158, 146, 30, "collar", "#ff1e42");
-      addSegment(-158, 146, -182, 240, 26, "collar", "#7a1026");
-      addSegment(158, 146, 182, 240, 26, "collar", "#7a1026");
+      const inJacket = ny > 0.48 && ny < 1.05 && Math.abs(nx) < 0.96 - (ny - 0.48) * 0.35;
 
-      // "Серебряная" рука, поднимающаяся к очкам
-      addSegment(118, 225, 86, 85, 24, "hand", "#00f0ff");
-      addSegment(86, 85, 58, -10, 18, "hand", "#e6f7ff");
+      // Очки (сдвигаются вниз и вправо при shadesDrop)
+      const gx = nx - shadesDrop * 0.38;
+      const gy = ny + 0.14 - shadesDrop * 0.34;
+      const leftLens = Math.abs(gx + 0.22) < 0.17 && Math.abs(gy) < 0.11;
+      const rightLens = Math.abs(gx - 0.22) < 0.17 && Math.abs(gy) < 0.11;
+      const bridge = Math.abs(gx) < 0.07 && Math.abs(gy + 0.02) < 0.03;
+      const inGlasses = leftLens || rightLens || bridge;
+
+      // Глаза (проявляются, когда очки уходят)
+      const eyeL = Math.abs(nx + 0.21) < 0.09 && Math.abs(ny + 0.14) < 0.04;
+      const eyeR = Math.abs(nx - 0.21) < 0.09 && Math.abs(ny + 0.14) < 0.04;
+      const inEyes = (eyeL || eyeR) && shadesDrop > 0.35;
+
+      // Нос и ухмылка
+      const inNose = Math.abs(nx - 0.02) < 0.05 && ny > -0.04 && ny < 0.22;
+      const smileCurve = 0.35 + nx * nx * 0.35 - nx * 0.09;
+      const inMouth = Math.abs(ny - smileCurve) < 0.04 && Math.abs(nx) < 0.26;
+
+      // Рука, поднимающаяся справа
+      const handY = 0.72 - shadesDrop * 0.62;
+      const handX = 0.56 - shadesDrop * 0.22;
+      const inHand = Math.hypot((nx - handX) * 1.3, ny - handY) < 0.22;
+
+      if (inGlasses) return { type: "glasses", v: 1.0 };
+      if (inEyes) return { type: "eyes", v: 1.0 };
+      if (inHand) return { type: "hand", v: 0.9 };
+      if (inMouth) return { type: "smile", v: 0.95 };
+      if (inNose) return { type: "face", v: 0.75 };
+      if (inFace) {
+        const shade = 0.45 + 0.35 * (1 - Math.abs(nx + 0.15));
+        return { type: "face", v: shade };
+      }
+      if (inHair) return { type: "hair", v: 0.65 };
+      if (inJacket) return { type: "jacket", v: 0.55 };
+      return null;
     }
 
-    function initRain() {
-      const cols = Math.max(14, Math.floor(W / 20));
-      rain = Array.from({ length: cols }, (_, i) => ({
-        x: i * 20 + 6,
-        y: Math.random() * H,
-        speed: 1.4 + Math.random() * 2.6,
-        char: codeChars[Math.floor(Math.random() * codeChars.length)]
-      }));
-    }
-
-    function spawnFirework(x, y, count = 56) {
-      const colors = ["#ff1e42", "#ffd166", "#00f0ff", "#ff6b6b"];
-      for (let i = 0; i < count; i++) {
-        const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-        const sp = 1.5 + Math.random() * 4.5;
-        fireworks.push({
+    function burst(x, y, n = 44) {
+      const palette = ["#ff1e42", "#00f0ff", "#ffd166", "#ff6b7a"];
+      for (let i = 0; i < n; i++) {
+        const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.25;
+        const sp = 1.4 + Math.random() * 4.2;
+        sparks.push({
           x, y,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 0.9,
+          vy: Math.sin(a) * sp - 0.7,
           life: 1,
-          decay: 0.012 + Math.random() * 0.015,
-          color: colors[i % colors.length],
-          size: 2 + Math.random() * 2.2
+          decay: 0.013 + Math.random() * 0.016,
+          color: palette[i % palette.length],
+          s: 2 + Math.random() * 2.2
         });
       }
     }
 
-    function render(now) {
+    function frame(now) {
       if (!running) return;
-      const t = (now - startTs) / 1000;
-      timerText.textContent = t.toFixed(1) + "s";
+      const t = (now - t0) / 1000;
+      clockEl.textContent = t.toFixed(1) + "s";
 
-      // Лёгкий шлейф вместо полного стирания
-      ctx.fillStyle = "rgba(5, 4, 8, 0.24)";
-      ctx.fillRect(0, 0, W, H);
+      const revealRows = Math.floor(clamp01(t / 2.2) * ROWS);
+      const shadesDrop = smooth(clamp01((t - 2.6) / 2.0));
+      const dissolve = smooth(clamp01((t - 5.4) / 1.8));
 
-      // Фоновый дождь из кода
-      ctx.font = "12px monospace";
-      for (const r of rain) {
-        ctx.fillStyle = "rgba(255, 30, 66, 0.14)";
-        ctx.fillText(r.char, r.x, r.y);
-        r.y += r.speed;
-        if (r.y > H) {
-          r.y = -14;
-          r.char = codeChars[Math.floor(Math.random() * codeChars.length)];
-        }
-      }
+      const glitchRow = Math.random() < 0.12 + dissolve * 0.25
+        ? Math.floor(Math.random() * ROWS)
+        : -1;
+      const glitchShift = glitchRow >= 0 ? Math.floor((Math.random() - 0.5) * 10) : 0;
 
-      const assemble = easeInOut(clamp01(t / 3.0));
-      const shadesOff = easeInOut(clamp01((t - 3.2) / 2.2));
-      const scatter = easeInOut(clamp01((t - 6.0) / 2.2));
-
-      const cx = W * 0.5;
-      const cy = H * 0.44;
-      const scale = Math.min(W / 400, H / 720, 1.18);
-
-      // Глитч-сдвиг полос
-      if (Math.random() < 0.09 + scatter * 0.22) {
-        const sy = Math.random() * H;
-        const sh = 6 + Math.random() * 24;
-        const dx = (Math.random() - 0.5) * (16 + scatter * 48);
-        ctx.drawImage(canvas, 0, sy * dpr, W * dpr, sh * dpr, dx, sy, W, sh);
-      }
-
-      // Отрисовка частиц-глифов портрета
-      for (const p of particles) {
-        let tx = p.bx;
-        let ty = p.by;
-
-        if (p.kind === "glasses") {
-          tx += shadesOff * 135;
-          ty += shadesOff * 88;
-        } else if (p.kind === "hand") {
-          tx -= shadesOff * 42;
-          ty -= shadesOff * 36;
-        }
-
-        const sx = cx + tx * scale;
-        const sy = cy + ty * scale;
-
-        const ang = p.phase + t * 0.8;
-        const burstX = sx + Math.cos(ang) * scatter * 280;
-        const burstY = sy + Math.sin(ang) * scatter * 240 - scatter * 60;
-
-        const px = p.x * (1 - assemble) + burstX * assemble;
-        const py = p.y * (1 - assemble) + burstY * assemble;
-
-        let alpha = clamp01(t / 1.2) * (1 - scatter * 0.92);
-        if (p.kind === "eyes") {
-          alpha *= 0.2 + shadesOff * 0.8;
-        }
-
-        if (alpha > 0.03) {
-          ctx.globalAlpha = alpha;
-          ctx.fillStyle = p.color;
-          ctx.font = `${Math.round(p.size * scale)}px monospace`;
-          const ch = Math.random() < 0.025
-            ? codeChars[Math.floor(Math.random() * codeChars.length)]
-            : p.char;
-          p.char = ch;
-          ctx.fillText(ch, px, py);
-        }
-      }
-      ctx.globalAlpha = 1;
-
-      // Салюты
-      if (t > 5.4 && Math.random() < 0.055 && t < 14) {
-        spawnFirework(W * (0.2 + Math.random() * 0.6), H * (0.18 + Math.random() * 0.34), 46);
-      }
-
-      for (let i = fireworks.length - 1; i >= 0; i--) {
-        const f = fireworks[i];
-        f.x += f.vx;
-        f.y += f.vy;
-        f.vy += 0.065;
-        f.life -= f.decay;
-        if (f.life <= 0) {
-          fireworks.splice(i, 1);
+      const lines = [];
+      for (let r = 0; r < ROWS; r++) {
+        if (r > revealRows) {
+          lines.push(" ".repeat(COLS));
           continue;
         }
-        ctx.globalAlpha = f.life;
-        ctx.fillStyle = f.color;
-        ctx.fillRect(f.x, f.y, f.size, f.size);
+        const snippet = CODE_SNIPPETS[(r + Math.floor(t * 2)) % CODE_SNIPPETS.length];
+        let rowStr = "";
+        for (let c = 0; c < COLS; c++) {
+          const sc = (c + (r === glitchRow ? glitchShift : 0) + COLS) % COLS;
+          const nx = (sc / (COLS - 1)) * 2 - 1;
+          const ny = (r / (ROWS - 1)) * 2 - 1.05;
+
+          const cell = sampleJohnny(nx, ny, shadesDrop, t);
+          if (!cell) {
+            rowStr += Math.random() < 0.012 ? "." : " ";
+            continue;
+          }
+
+          if (dissolve > 0.15 && Math.random() < dissolve * 0.72) {
+            rowStr += " ";
+            continue;
+          }
+
+          const ch = snippet[(sc + r) % snippet.length];
+          rowStr += ch;
+        }
+        lines.push(rowStr);
+      }
+
+      // Подсветка в зависимости от фазы
+      if (t < 2.5) {
+        pre.style.color = "#ff1e42";
+        statusEl.textContent = "PARSING_CODE";
+      } else if (t < 5.2) {
+        pre.style.color = "#00f0ff";
+        statusEl.textContent = "SHADES_OFF";
+      } else {
+        pre.style.color = "#ffd166";
+        statusEl.textContent = "2K27_BURST";
+      }
+
+      pre.textContent = lines.join("\n");
+
+      // Поверх кода — искры и фейерверки
+      ctx.clearRect(0, 0, W, H);
+      if (t > 4.8 && t < 13.5 && Math.random() < 0.07) {
+        burst(W * (0.18 + Math.random() * 0.64), H * (0.18 + Math.random() * 0.35), 40);
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.s, p.s);
       }
       ctx.globalAlpha = 1;
 
-      if (t < 3.1) stageText.textContent = "COMPILING";
-      else if (t < 5.6) stageText.textContent = "SHADES_OFF";
-      else if (t < 8.0) stageText.textContent = "BURST";
-      else stageText.textContent = "2K27_SENT";
-
-      if (t >= 7.2) finalCard.classList.add("show");
-
-      requestAnimationFrame(render);
+      if (t >= 6.6) card.classList.add("show");
+      requestAnimationFrame(frame);
     }
 
-    function start() {
-      finalCard.classList.remove("show");
-      overlay.classList.add("hidden");
-      fireworks = [];
-      initRain();
-      buildPortraitParticles();
-      ctx.fillStyle = "#050408";
-      ctx.fillRect(0, 0, W, H);
-      startTs = performance.now();
-      running = true;
-      requestAnimationFrame(render);
-    }
-
-    window.addEventListener("resize", resize);
-    resize();
-    initRain();
-
-    startBtn.addEventListener("click", start);
-    replayBtn.addEventListener("click", start);
-    canvas.addEventListener("pointerdown", (e) => {
-      if (running) spawnFirework(e.clientX, e.clientY, 34);
-    });
-  </script>
-</body>
-</html>
+    function
